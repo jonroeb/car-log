@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Apex Auto Garage</title>
+    <style>
+        /* CSS RESET & VARIABLES */
+        :root {
+            --bg-base: #0A0A0A;
+            --surface-dark: rgba(26, 26, 26, 0.5);
+            --surface-light: rgba(45, 45, 45, 0.4);
+            --text-main: #F5F5F5;
+            --text-muted: #888888;
+            --accent-blue: #00E5FF;
+            --accent-purple: #B026FF;
+            --accent-red: #FF3366;
+            --accent-orange: #FF8C00;
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-blur: blur(20px);
+            --safe-top: env(safe-area-inset-top, 24px);
+            --safe-bottom: env(safe-area-inset-bottom, 24px);
+            --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* BACKGROUND DEPTH & NOISE */
+        .bg-glow {
+            position: absolute; top: -10%; left: -10%;
+            width: 50vw; height: 50vw;
+            background: radial-gradient(circle, rgba(0, 229, 255, 0.15) 0%, transparent 70%);
+            z-index: 0; pointer-events: none;
+        }
+        .bg-glow-alt {
+            position: absolute; bottom: -10%; right: -10%;
+            width: 60vw; height: 60vw;
+            background: radial-gradient(circle, rgba(176, 38, 255, 0.1) 0%, transparent 70%);
+            z-index: 0; pointer-events: none;
+        }
+
+        /* APP LAYOUT */
+        .app-container {
+            position: relative; z-index: 1;
+            width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+        }
+
+        .view {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            overflow-y: auto; overflow-x: hidden;
+            padding: var(--safe-top) 20px calc(var(--safe-bottom) + 100px) 20px;
+            visibility: hidden; pointer-events: none;
+            opacity: 0; transform: scale(0.95) translateY(20px);
+            transition: opacity 0.4s var(--ease-spring), transform 0.4s var(--ease-spring), visibility 0.4s;
+        }
+        .view.active {
+            visibility: visible; pointer-events: auto;
+            opacity: 1; transform: scale(1) translateY(0);
+        }
+        
+        /* SPECIAL GARAGE VIEW PADDING */
+        #view-garage, #view-add-car { padding-bottom: calc(var(--safe-bottom) + 20px); }
+
+        /* TYPOGRAPHY */
+        h1 { font-size: 32px; font-weight: 800; margin-bottom: 24px; letter-spacing: -1px; }
+        .gradient-text {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+
+        /* GLASS COMPONENTS & ANIMATIONS */
+        .glass-card {
+            background: var(--surface-dark);
+            backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px; padding: 20px; margin-bottom: 16px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            opacity: 0; animation: slideInUp 0.5s var(--ease-spring) forwards;
+            position: relative;
+        }
+        .glass-card:active { transform: scale(0.98); }
+
+        @keyframes slideInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* TOP HEADER (Inside car views) */
+        .car-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px; padding-bottom: 10px;
+            border-bottom: 1px solid var(--glass-border);
+        }
+        .btn-back {
+            display: flex; align-items: center; gap: 5px;
+            color: var(--accent-blue); font-size: 14px; font-weight: 600;
+            cursor: pointer; padding: 8px 12px 8px 0;
+            transition: transform 0.2s;
+        }
+        .btn-back:active { transform: translateX(-5px); }
+        .btn-back svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+
+        /* GARAGE CAR CARDS */
+        .garage-card {
+            position: relative; width: 100%; height: 200px;
+            border-radius: 24px; overflow: hidden; margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.1);
+            cursor: pointer; transition: transform 0.3s var(--ease-spring);
+            opacity: 0; animation: slideInUp 0.5s var(--ease-spring) forwards;
+            background-color: #111;
+        }
+        .garage-card:active { transform: scale(0.95); }
+        .car-photo-bg {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-size: cover; background-position: center;
+            transition: transform 0.5s ease;
+        }
+        .garage-card:hover .car-photo-bg { transform: scale(1.05); }
+        .car-overlay {
+            position: absolute; bottom: 0; left: 0; width: 100%;
+            background: linear-gradient(0deg, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%);
+            padding: 40px 20px 20px 20px; display: flex; justify-content: space-between; align-items: flex-end;
+        }
+        .car-overlay h2 { font-size: 24px; color: #fff; margin-bottom: 4px; }
+        .car-overlay p { font-size: 12px; color: var(--accent-blue); font-weight: 600; text-transform: uppercase; }
+        .car-total { font-size: 20px; font-weight: 700; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+
+        /* DELETE BUTTONS */
+        .btn-delete {
+            position: absolute; top: 15px; right: 15px;
+            background: rgba(255, 51, 102, 0.2); border: 1px solid rgba(255, 51, 102, 0.4);
+            color: var(--accent-red); width: 30px; height: 30px; border-radius: 15px;
+            display: flex; align-items: center; justify-content: center; z-index: 10;
+            cursor: pointer; backdrop-filter: blur(10px);
+        }
+        .btn-delete:active { transform: scale(0.8); }
+        .btn-restore {
+            background: rgba(0, 229, 255, 0.2); border: 1px solid rgba(0, 229, 255, 0.4);
+            color: var(--accent-blue); padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+        }
+
+        /* DASHBOARD SPECIFICS */
+        .total-spent { text-align: center; padding: 30px 20px; background: linear-gradient(180deg, rgba(0, 229, 255, 0.05) 0%, transparent 100%); }
+        .total-amount { font-size: 48px; font-weight: 800; margin: 10px 0; text-shadow: 0 0 20px rgba(0, 229, 255, 0.3); }
+
+        /* LIST ITEMS */
+        .log-item { display: flex; justify-content: space-between; align-items: center; padding-right: 50px; }
+        .log-left h3 { font-size: 16px; margin-bottom: 4px; }
+        .log-left p { font-size: 12px; color: var(--text-muted); }
+        .log-cost { font-size: 16px; font-weight: 600; color: var(--accent-blue); text-align: right;}
+        
+        .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 14px; border: 1px dashed var(--glass-border); border-radius: 20px; }
+
+        /* FORMS & INPUTS */
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+        input, select, textarea {
+            width: 100%; background: var(--surface-dark); border: 1px solid var(--glass-border);
+            color: var(--text-main); padding: 16px; border-radius: 12px; font-size: 16px;
+            outline: none; transition: all 0.3s ease; -webkit-appearance: none;
+        }
+        textarea { resize: none; height: 100px; }
+        input:focus, select:focus, textarea:focus { border-color: var(--accent-blue); box-shadow: 0 0 15px rgba(0, 229, 255, 0.2); }
+        
+        /* PHOTO UPLOAD BTN */
+        .photo-upload-wrapper {
+            width: 100%; height: 150px; border: 2px dashed var(--glass-border); border-radius: 16px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            margin-bottom: 20px; position: relative; overflow: hidden; cursor: pointer;
+            background-color: rgba(255,255,255,0.02); transition: all 0.2s;
+        }
+        .photo-upload-wrapper:active { transform: scale(0.98); background-color: rgba(0,229,255,0.05); border-color: var(--accent-blue); }
+        .photo-upload-wrapper input[type="file"] { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+        .photo-preview { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-position: center; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+        .photo-preview.active { opacity: 1; }
+        .upload-icon { margin-bottom: 10px; color: var(--accent-blue); }
+        .upload-icon svg { width: 32px; height: 32px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+
+        .type-selector { display: flex; gap: 10px; margin-bottom: 24px; }
+        .type-btn {
+            flex: 1; padding: 12px 0; text-align: center; background: var(--surface-dark);
+            border: 1px solid var(--glass-border); border-radius: 10px; color: var(--text-muted); font-size: 14px; transition: all 0.2s; cursor: pointer;
+        }
+        .type-btn.active {
+            background: rgba(0, 229, 255, 0.1); border-color: var(--accent-blue); color: var(--accent-blue); box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.1);
+        }
+
+        .btn-primary {
+            width: 100%; background: linear-gradient(135deg, #00C6FF, #0072FF); color: #fff;
+            border: none; padding: 18px; border-radius: 14px; font-size: 16px; font-weight: 600;
+            cursor: pointer; box-shadow: 0 4px 15px rgba(0, 114, 255, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s; margin-top: 10px; margin-bottom: 40px;
+        }
+        .btn-primary:active { transform: scale(0.96); box-shadow: 0 2px 8px rgba(0, 114, 255, 0.4); }
+
+        /* BOTTOM NAVIGATION */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: rgba(10, 10, 10, 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid var(--glass-border); display: flex; justify-content: space-around; align-items: center;
+            padding: 12px 10px calc(var(--safe-bottom) + 12px) 10px; z-index: 100;
+            transform: translateY(100%); transition: transform 0.4s var(--ease-spring);
+        }
+        .bottom-nav.active { transform: translateY(0); }
+        .nav-item {
+            color: var(--text-muted); font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px;
+            display: flex; flex-direction: column; align-items: center; gap: 6px; transition: color 0.3s; cursor: pointer;
+            min-width: 50px;
+        }
+        .nav-item svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+        .nav-item:active svg { transform: scale(0.8); }
+        .nav-item.active { color: var(--accent-blue); }
+        .nav-item.active svg { stroke: var(--accent-blue); filter: drop-shadow(0 0 5px rgba(0, 229, 255, 0.5)); }
+        
+        .nav-fab {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            width: 44px; height: 44px; border-radius: 22px;
+            display: flex; justify-content: center; align-items: center;
+            transform: translateY(-10px); color: #fff; box-shadow: 0 8px 20px rgba(176, 38, 255, 0.3); transition: transform 0.2s;
+        }
+        .nav-fab svg { stroke: #fff; width: 24px; height: 24px; }
+    </style>
+</head>
+<body>
+
+    <div class="bg-glow"></div>
+    <div class="bg-glow-alt"></div>
+
+    <div class="app-container">
+        
+        <div id="view-garage" class="view active">
+            <h1>My <span class="gradient-text">Garage</span></h1>
+            <div id="garage-list"></div>
+            <button class="btn-primary" onclick="navTo('add-car')">+ Add Vehicle</button>
+        </div>
+
+        <div id="view-add-car" class="view">
+            <div class="car-header">
+                <div class="btn-back" onclick="navTo('garage')">
+                    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg> Cancel
+                </div>
+            </div>
+            <h1>New <span class="gradient-text">Vehicle</span></h1>
+            <div class="photo-upload-wrapper">
+                <div class="upload-icon"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></div>
+                <p style="color: var(--text-muted); font-size: 12px;">Tap to add photo</p>
+                <div class="photo-preview" id="new-car-preview"></div>
+                <input type="file" accept="image/*" id="new-car-photo" onchange="handlePhotoUpload(event)">
+            </div>
+            <div class="input-group"><label>Make & Model</label><input type="text" id="new-car-name" placeholder="e.g. Porsche 911 GT3"></div>
+            <div class="input-group"><label>Description</label><textarea id="new-car-desc"></textarea></div>
+            <div style="display: flex; gap: 15px;">
+                <div class="input-group" style="flex: 1;"><label>Mileage</label><input type="number" id="new-car-mileage"></div>
+                <div class="input-group" style="flex: 1;"><label>Purchase Date</label><input type="date" id="new-car-date"></div>
+            </div>
+            <div class="type-selector" id="condition-toggles">
+                <div class="type-btn active" onclick="setCarCondition('Used')" id="cond-Used">Used</div>
+                <div class="type-btn" onclick="setCarCondition('New')" id="cond-New">New</div>
+            </div>
+            <button class="btn-primary" onclick="saveCar()">Add to Garage</button>
+        </div>
+
+        <div id="view-dashboard" class="view">
+            <div class="car-header">
+                <div class="btn-back" onclick="backToGarage()"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg> Garage</div>
+                <div style="font-weight: 600; font-size: 16px;" id="dash-car-name">Car Name</div>
+            </div>
+            <div class="glass-card total-spent"><p style="font-size: 12px; color: var(--text-muted); text-transform: uppercase;">Total Invested</p><div class="total-amount" id="dash-total">$0.00</div></div>
+            <h3 style="font-size: 16px; margin: 24px 0 12px 0;">Recent Activity</h3>
+            <div id="dash-recent-list"></div>
+        </div>
+
+        <div id="view-repairs" class="view"><h1>Repair <span class="gradient-text">Log</span></h1><div id="repair-list"></div></div>
+        <div id="view-parts" class="view"><h1>Parts <span class="gradient-text">Tracker</span></h1><div id="parts-list"></div></div>
+        <div id="view-warranty" class="view"><h1>Active <span class="gradient-text">Warranties</span></h1><div id="warranty-list"></div></div>
+
+        <div id="view-trash" class="view">
+            <div class="car-header">
+                <div class="btn-back" onclick="navTo('garage')"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg> Back</div>
+                <div style="color: var(--accent-red); font-size: 12px; font-weight: bold; cursor: pointer;" onclick="emptyTrashPermanent()">EMPTY ALL</div>
+            </div>
+            <h1>The <span class="gradient-text" style="filter: hue-rotate(150deg);">Trash</span></h1>
+            <div id="trash-list"></div>
+        </div>
+
+        <div id="view-add" class="view">
+            <h1 style="margin-top: 20px;">New <span class="gradient-text">Entry</span></h1>
+            <div class="type-selector">
+                <div class="type-btn active" onclick="setEntryType('repair')" id="btn-type-repair">Repair</div>
+                <div class="type-btn" onclick="setEntryType('part')" id="btn-type-part">Part</div>
+                <div class="type-btn" onclick="setEntryType('warranty')" id="btn-type-warranty">Warranty</div>
+            </div>
+            <div class="input-group"><label>Title</label><input type="text" id="add-title" placeholder="e.g. Oil Change"></div>
+            <div class="input-group"><label>Cost ($)</label><input type="number" id="add-cost" step="0.01"></div>
+            <div class="input-group"><label>Date</label><input type="date" id="add-date"></div>
+            <div class="input-group" id="group-dynamic"><label id="label-dynamic">Mileage</label><input type="text" id="add-dynamic"></div>
+            <button class="btn-primary" onclick="saveEntry()">Save Entry</button>
+        </div>
+    </div>
+
+    <nav class="bottom-nav" id="main-nav">
+        <div class="nav-item active" id="nav-dashboard" onclick="navTo('dashboard')"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>Home</span></div>
+        <div class="nav-item" id="nav-repairs" onclick="navTo('repairs')"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg><span>Repairs</span></div>
+        <div class="nav-item nav-fab" onclick="navTo('add')"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></div>
+        <div class="nav-item" id="nav-parts" onclick="navTo('parts')"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg><span>Parts</span></div>
+        <div class="nav-item" id="nav-trash" onclick="navTo('trash')"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg><span>Trash</span></div>
+    </nav>
+
+    <script>
+        let appState = {
+            activeCarId: null,
+            cars: [],
+            trash: []
+        };
+
+        let tempPhotoDataUrl = null;
+        let tempCondition = 'Used';
+        let currentAddType = 'repair';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedData = localStorage.getItem('apex_auto_data');
+            if(savedData) appState = JSON.parse(savedData);
+            
+            document.getElementById('new-car-date').valueAsDate = new Date();
+            document.getElementById('add-date').valueAsDate = new Date();
+            renderGarage();
+            renderTrash();
+        });
+
+        function saveToStorage() {
+            localStorage.setItem('apex_auto_data', JSON.stringify(appState));
+        }
+
+        function navTo(viewId) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('view-' + viewId).classList.add('active');
+            
+            if(['dashboard', 'repairs', 'parts', 'warranty', 'add', 'trash'].includes(viewId)) {
+                document.getElementById('main-nav').classList.add('active');
+                if(viewId !== 'add') document.getElementById('nav-' + viewId).classList.add('active');
+            } else {
+                document.getElementById('main-nav').classList.remove('active');
+            }
+            if(viewId === 'trash') renderTrash();
+        }
+
+        function backToGarage() { appState.activeCarId = null; renderGarage(); navTo('garage'); }
+
+        function handlePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    tempPhotoDataUrl = e.target.result;
+                    const preview = document.getElementById('new-car-preview');
+                    preview.style.backgroundImage = `url(${tempPhotoDataUrl})`;
+                    preview.classList.add('active');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function setCarCondition(cond) {
+            tempCondition = cond;
+            document.getElementById('cond-Used').classList.remove('active');
+            document.getElementById('cond-New').classList.remove('active');
+            document.getElementById('cond-' + cond).classList.add('active');
+        }
+
+        function saveCar() {
+            const name = document.getElementById('new-car-name').value;
+            if(!name) return alert('Enter vehicle Make & Model');
+            const newCar = {
+                id: Date.now(), name, description: document.getElementById('new-car-desc').value,
+                mileage: document.getElementById('new-car-mileage').value, date: document.getElementById('new-car-date').value,
+                condition: tempCondition, photo: tempPhotoDataUrl || '', totalSpent: 0,
+                repairs: [], parts: [], warranties: []
+            };
+            appState.cars.push(newCar);
+            document.getElementById('new-car-name').value = '';
+            document.getElementById('new-car-preview').classList.remove('active');
+            tempPhotoDataUrl = null;
+            saveToStorage(); renderGarage(); navTo('garage');
+        }
+
+        function renderGarage() {
+            const list = document.getElementById('garage-list');
+            if(appState.cars.length === 0) {
+                list.innerHTML = `<div class="empty-state" style="margin-bottom: 20px;">Your garage is empty.</div>`;
+                return;
+            }
+            list.innerHTML = appState.cars.map((car, index) => `
+                <div class="garage-card" style="animation-delay: ${index * 0.1}s">
+                    <div class="btn-delete" onclick="event.stopPropagation(); deleteCar(${car.id})">✕</div>
+                    <div onclick="openCar(${car.id})" style="width:100%; height:100%;">
+                        ${car.photo ? `<div class="car-photo-bg" style="background-image: url(${car.photo})"></div>` : `<div class="car-photo-bg" style="background: linear-gradient(45deg, #1a1a1a, #2a2a2a);"></div>`}
+                        <div class="car-overlay">
+                            <div><h2>${car.name}</h2><p>${car.mileage ? car.mileage + ' mi • ' : ''}${car.condition}</p></div>
+                            <div class="car-total">$${car.totalSpent.toLocaleString('en-US')}</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openCar(id) {
+            appState.activeCarId = id;
+            const car = appState.cars.find(c => c.id === id);
+            document.getElementById('dash-car-name').innerText = car.name;
+            renderCarData(); navTo('dashboard');
+        }
+
+        function setEntryType(type) {
+            currentAddType = type;
+            document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-type-' + type).classList.add('active');
+            const dynLabel = document.getElementById('label-dynamic');
+            const dynInput = document.getElementById('add-dynamic');
+            if(type === 'repair') { dynLabel.innerText = 'Mileage'; dynInput.type = 'text'; }
+            else if(type === 'part') { dynLabel.innerText = 'Brand'; dynInput.type = 'text'; }
+            else if(type === 'warranty') { dynLabel.innerText = 'Exp Date'; dynInput.type = 'date'; }
+        }
+
+        function saveEntry() {
+            const car = appState.cars.find(c => c.id === appState.activeCarId);
+            const title = document.getElementById('add-title').value;
+            const cost = parseFloat(document.getElementById('add-cost').value) || 0;
+            const entry = { id: Date.now(), title, cost, date: document.getElementById('add-date').value, detail: document.getElementById('add-dynamic').value };
+            if(!title) return alert("Enter a title.");
+            if(currentAddType === 'repair') car.repairs.unshift(entry);
+            if(currentAddType === 'part') car.parts.unshift(entry);
+            if(currentAddType === 'warranty') car.warranties.unshift(entry);
+            car.totalSpent += cost;
+            document.getElementById('add-title').value = '';
+            document.getElementById('add-cost').value = '';
+            saveToStorage(); renderCarData(); navTo('dashboard');
+        }
+
+        function renderCarData() {
+            const car = appState.cars.find(c => c.id === appState.activeCarId);
+            if(!car) return;
+            document.getElementById('dash-total').innerText = '$' + car.totalSpent.toLocaleString('en-US', {minimumFractionDigits: 2});
+            const generateHTML = (dataArr, type) => {
+                if(dataArr.length === 0) return `<div class="empty-state">No entries logged.</div>`;
+                return dataArr.map((item, i) => `
+                    <div class="glass-card log-item">
+                        <div class="btn-delete" onclick="deleteEntry(${car.id}, ${item.id}, '${type}')">✕</div>
+                        <div class="log-left"><h3>${item.title}</h3><p>${item.date} ${item.detail ? '• ' + item.detail : ''}</p></div>
+                        <div class="log-cost">$${item.cost.toLocaleString('en-US', {minimumFractionDigits: 2})}</div>
+                    </div>
+                `).join('');
+            };
+            document.getElementById('repair-list').innerHTML = generateHTML(car.repairs, 'repairs');
+            document.getElementById('parts-list').innerHTML = generateHTML(car.parts, 'parts');
+            document.getElementById('warranty-list').innerHTML = generateHTML(car.warranties, 'warranties');
+            const recent = [...car.repairs, ...car.parts].sort((a,b) => b.id - a.id).slice(0, 3);
+            document.getElementById('dash-recent-list').innerHTML = recent.length === 0 ? `<div class="empty-state">No recent activity.</div>` : generateHTML(recent, 'recent');
+        }
+
+        // --- TRASH & DELETE LOGIC ---
+        function deleteCar(id) {
+            const idx = appState.cars.findIndex(c => c.id === id);
+            const car = appState.cars.splice(idx, 1)[0];
+            appState.trash.push({ type: 'car', data: car });
+            saveToStorage(); renderGarage();
+        }
+
+        function deleteEntry(carId, entryId, type) {
+            const car = appState.cars.find(c => c.id === carId);
+            if(type === 'recent') { // find where it actually is
+                let item = car.repairs.find(r => r.id === entryId);
+                type = item ? 'repairs' : 'parts';
+            }
+            const idx = car[type].findIndex(e => e.id === entryId);
+            const entry = car[type].splice(idx, 1)[0];
+            car.totalSpent -= entry.cost;
+            appState.trash.push({ type: 'entry', data: entry, parentId: carId, entryType: type });
+            saveToStorage(); renderCarData();
+        }
+
+        function renderTrash() {
+            const list = document.getElementById('trash-list');
+            if(appState.trash.length === 0) {
+                list.innerHTML = `<div class="empty-state">Trash is empty.</div>`;
+                return;
+            }
+            list.innerHTML = appState.trash.map((item, i) => `
+                <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <p style="font-size:10px; color:var(--accent-red); text-transform:uppercase;">${item.type === 'car' ? 'Vehicle' : 'Log Entry'}</p>
+                        <h3 style="font-size:16px;">${item.data.name || item.data.title}</h3>
+                    </div>
+                    <div style="display:flex; gap:10px;">
+                        <div class="btn-restore" onclick="restoreItem(${i})">RESTORE</div>
+                        <div style="color:var(--accent-red); padding:5px; cursor:pointer;" onclick="permDelete(${i})">✕</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function restoreItem(index) {
+            const item = appState.trash.splice(index, 1)[0];
+            if(item.type === 'car') {
+                appState.cars.push(item.data);
+            } else {
+                const car = appState.cars.find(c => c.id === item.parentId);
+                if(car) {
+                    car[item.entryType].unshift(item.data);
+                    car.totalSpent += item.data.cost;
+                }
+            }
+            saveToStorage(); renderGarage(); renderTrash();
+        }
+
+        function permDelete(index) {
+            appState.trash.splice(index, 1);
+            saveToStorage(); renderTrash();
+        }
+
+        function emptyTrashPermanent() {
+            if(confirm("Permanently delete everything in trash?")) {
+                appState.trash = [];
+                saveToStorage(); renderTrash();
+            }
+        }
+    </script>
+</body>
+</html>
